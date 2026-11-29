@@ -57,7 +57,9 @@ check_share = float(re.search(r"CHECK_SHARE = ([\d.]+)", SERVE).group(1))
 fig, ax = plt.subplots(figsize=(9.2, 3.6), dpi=140)
 labels = [f"plan ~{plan_share * 100:.0f}%", f"work ~{(1 - plan_share - check_share) * 100:.0f}%",
           f"check ~{check_share * 100:.0f}%", f"reserve {wrap_up}s before 6h cap"]
-colors = ["#4C78A8", "#F58518", "#54A24B", "#D62728"]
+# Validated default categorical palette slots 1, 2, 3, 8. Orange/aqua
+# require the visible legend and direct segment labels used below.
+colors = ["#257de0", "#f47230", "#00b894", "#ec4647"]
 left = 0.0
 for i, share in enumerate([plan_share, 1 - plan_share - check_share, check_share]):
     ax.barh([0], [share * 100], left=left, color=colors[i], edgecolor="white",
