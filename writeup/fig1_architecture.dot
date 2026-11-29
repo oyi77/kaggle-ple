@@ -1,0 +1,22 @@
+
+digraph PLE {
+  rankdir=LR; node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+  subgraph cluster_task { label="task container (task files, no net)"; style=dashed; color="#888";
+    T [label="task msgs: files, workdir,\nlimits, task MCP servers", fillcolor="#E8F0FE"];
+  }
+  subgraph cluster_serve { label="serve container (harness)"; style=dashed; color="#888";
+    E [label="evaluator\n(WebSocket serve protocol v1)", fillcolor="#E8F0FE"];
+    TBD [label="taskbridge: exec / read / write / http / logs", fillcolor="#FFF3E0"];
+    S [label="serve.py solve()\nplanner + worker + verifier\n+ at most 2 fix rounds", fillcolor="#E8F0FE"];
+    PL [label="planner (read-only)"];
+    W [label="worker (edit)"];
+    V [label="verifier (read-only)"];
+    P [label="openai AsyncOpenAI client", fillcolor="#E6F2E6"];
+  }
+  CL [label="egress proxy: only model API host;\nhosted tools / web blocked", fillcolor="#FDE7E9"];
+  M [label="model: google-cloud/claude-opus-5-5", fillcolor="lightyellow"];
+  E -> TBD [label="requests"]; TBD -> T [label="container ops", style=dotted];
+  S -> PL [label="step"]; PL -> W [label="plan"]; W -> V [label="summary"];
+  V -> W [label="gaps"]; S -> P; P -> CL [label="HTTPS"]; CL -> M;
+}
