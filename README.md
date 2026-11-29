@@ -5,10 +5,10 @@ Harness for the Kaggle submission of Physical-Engineering's Last Exam
 over structural / civil / electrical / mechanical tasks, graded 0–1 per task by
 programmatic checks and/or an LLM rubric judge. Competition: https://www.kaggle.com/competitions/physical-engineerings-last-exam
 
-This is a Stage 1 (writeup + gate) entry: harness + submission metadata, ready
-for the 4-command minimum-requirement checks, with dev-set `artifacts/`
-generation still pending (gate below). Orthogonal notes on inputs are flagged
-HONEST-GATE.
+Stage 1 (writeup + gate) entry: harness + submission metadata, ready for the
+4-command minimum-requirement checks. Dev-set `artifacts/` are NOT present:
+the honest gate (HF gated dataset + no model endpoint) is documented below.
+No artifacts were fabricated; no money or score is claimed.
 
 ## Harness
 
@@ -25,64 +25,79 @@ Three-role loop per task, `serve.py`:
 
 Adapted from `sample_submissions/plan-verify` in google-research/ple (Apache-2.0):
 role split, wrap-up/deadline handling, context-overflow cutoff, retry recovery,
-Claude cache marking kept; prompts reworked for physical-engineering failure
-modes, inner-monologue and fresh-context verification wording for 3.8-style
-models. `taskbridge.py` implements the serve WebSocket protocol; `requirements.txt`
-pins `openai` + `websockets`.
+and Claude cache marking kept; prompts reworked for physical-engineering failure
+modes (quote the source before using any number, keep units end to end, verify
+the final artifact at its final path, never stop early). `taskbridge.py`
+implements the serve WebSocket protocol; `requirements.txt` pins `openai` +
+`websockets`.
 
 ## Submission metadata
 
-- `submission.yaml`: `model_api: google-cloud/claude-opus-5-5` (target for
-  Stage 2's 11-model sponsored set; registry current at fetch time — verify
-  `uv run python -m kit models` against the live kit before submitting).
+- `submission.yaml`: `name: ple-plan-verify-v1`, `model_api:
+  google-cloud/claude-opus-5-5` (target; current 11-model sponsored set verified
+  via `uv run python -m kit models`).
 - The evaluator injects `MODEL_*` / `OPENAI_*` / `ANTHROPIC_*` variables; the
-  entry holds no keys. (Local experiments on a personal key are blessed by the
-  kit rules; the committed `model_api` must match what the entry calls.)
-- Required repo root items: `submission.yaml` ✓, `serve.py` ✓, license ✓
-  (MIT), unpacked `artifacts/` (pending, see below).
+  entry holds no keys. Local experiments on a personal key are blessed by the
+  kit rules; the committed `model_api` must match what the entry calls.
+- Required repo root items: `submission.yaml` ✓, `serve.py` ✓, license ✓ (MIT,
+  `LICENSE`), unpacked `artifacts/` — NOT present, see gate below.
 
-Build/install/serve:
-```
-uv venv --python 3.12 /opt/harness/venv
-uv pip install --python /opt/harness/venv/bin/python -r requirements.txt
-# serve: /opt/harness/venv/bin/python serve.py on $PORT (as in submission.yaml)
-```
+## HONEST-GATE: status against kit check (run 2026-11-29)
 
-Local validation from the kit root:
-```
-uv run python -m kit validate ../kaggle-ple   # submission.yaml only, no Docker
-uv run python -m kit check ../kaggle-ple       # Docker + a local model proxy; ends "ready to submit" only when artifact checks pass too
-```
+- `uv run python -m kit validate /home/openclaw/kaggle-ple` → `ok:
+  ple-plan-verify-v1, google-cloud/claude-opus-5-5 (Claude Opus 5.5); egress
+  none`, exit 0 (kit root /tmp/ple-kit, cloned from github.com/google-research/ple).
+- `uv run python -m kit models` → 11 models incl. `google-cloud/claude-opus-5-5`.
+- `python3 -m py_compile serve.py taskbridge.py writeup/generate_figures.py` → exit 0.
+- `uv run python -m kit artifacts /home/openclaw/kaggle-ple` → `REFUSED  no
+  artifacts/ folder: run 'uv run python eval/run.py <your entry>', which writes
+  it, then commit it` (expected: no dev run).
+- Harbor `uv tool install harbor==0.20.0 --with websockets` → installed;
+  `harbor --version` → 0.20.0.
+- **`uv run python eval/run.py` and full `kit check` (build/listen/smoke/model/
+  egress/artifacts) were NOT run.** Two hard blockers:
+  1. Dev set lives in gated HF dataset `google/physical-engineerings-last-exam`
+     (revision b3857a3f…, 29 tasks). Local token authenticates but file download
+     returns `GatedRepoError 403`; dataset terms not accepted by that account.
+     Kaggle `competitions download physical-engineerings-last-exam` → `403
+     Forbidden`; competition files list shows only `NOTE.md`.
+  2. No usable model endpoint on this host: kit's `google-cloud/<id>` path needs
+     Vertex AI proxy (`gcloud` not installed, no `VERTEXAI_PROJECT`); the
+     exported `ANTHROPIC_API_KEY` returns `401 invalid x-api-key`; no OpenAI or
+     Gemini key present.
+- Per kit fair-play rules, `artifacts/` must be exported by `eval/run.py` from
+  the submitted harness and declared model; none were hand-created. The
+  `kit check` "ready to submit" string is NOT claimable until a real run.
+- **Kaggle submit path:** Writeups tab
+  https://www.kaggle.com/competitions/physical-engineerings-last-exam/writeups
+  requires hackathon join / login; nothing was submitted, no receipt exists.
 
-## HONEST-GATE: status against kit check
+## Writeup
 
-- `submission.yaml` fields and file rules: only `validate` ran clean.
-- `kit check` full runs (build/listen/smoke/model/egress/artifacts) and
-  `eval/run.py` dev-set execution could not run in this environment yet:
-  1. Blocked by host tooling: Harbor 0.20.0 not preinstalled (install path
-     exists: `uv tool install harbor==0.20.0 --with websockets`,
-     piped into `~/.local/bin` by uv), and *local* dev scoring needs a model
-     path — a Vertex/local-proxy setup for `google-cloud/<id>`, or a
-     documented personal-API model (openai/anthropic/gemini/openai-compatible)
-     for local runs only.
-- **artifacts/ not generated; none hand-written.** `artifacts/` must be
-  exported by `eval/run.py` or `kit artifacts --from`, from a harness run on
-  the declared model; hand-made or hand-edited folders are refused/zeroed by the
-  kit rules and reproduce the competition's fair-play guarantees ("no
-  hard-coding, no reading graders, no self-artifacts at runtime").
-- Gating item for whoever picks this up: the Hugging Face dev dataset
-  `google/physical-engineerings-last-exam` is gated (accept terms + HF token
-  with access); then `uv run python eval/run.py ../kaggle-ple --env-file
-  local.env` (judge: JUDGE_BASE_URL/API_KEY default to the submission's own
-  model for local runs; the leaderboard judge is Claude Opus 5.5).
+`writeup/WRITEUP.md` (≤2,000 words, 5 rubric criteria, 3 figures):
+`fig1_architecture.png` (real architecture from harness source),
+`fig2_budget_design.png` (designed time split from serve.py constants — not a
+measured cost curve), `fig3_failure_taxonomy.png` (taxonomy template with
+counts at zero pending a real dev run). Generator: `writeup/generate_figures.py`
+(needs graphviz `dot` + matplotlib). No scores or ablations are fabricated;
+sections mark what is instrumented vs pending.
 
-No task artifacts, scores, or prize claims are made here; stage-2 entries then
-run 56 hidden tasks × 3 attempts on the performance-cost Pareto with a 0.138
-mean-score prize bar, and stage 1 is a qualification gate only.
+## Reproduction before actual submission
+
+1. Accept HF dataset terms; set `HF_TOKEN` for that account.
+2. Provide a model endpoint (Vertex proxy for the pinned `google-cloud/...`
+   model, or a documented personal key for local experiments) and judge
+   settings (`JUDGE_BASE_URL`/`JUDGE_API_KEY` or `MODEL_PROXY_*`).
+3. From kit root: `uv run python eval/run.py ../kaggle-ple --env-file local.env`;
+   then `uv run python -m kit artifacts ../kaggle-ple`; commit artifacts;
+   `uv run python -m kit check ../kaggle-ple` until "ready to submit".
+4. Fill Figs 2–3 and the cross-model table with actual run data; submit the
+   writeup with repo link and fresh 40-char commit SHA on Kaggle Writeups.
 
 ## Status tags for upstream readers
 
-- `name` in submission.yaml: `ple-plan-verify-v1` (leaderboard entry naming rules: 2–39 chars of a–z/0–9/-).
-- All harness-adjacent files are LF, untracked `*.env`/keys stay out (`.gitignore`); no LFS, no symlinks.
+- `name` in submission.yaml: `ple-plan-verify-v1` (2–39 chars a–z/0–9/-).
+- Harness-adjacent files are LF; `*.env`/keys stay out (`.gitignore`); no LFS,
+  no symlinks.
 - Fair play: no hard-coded task answers, no reading of graders/artifacts at
   runtime, no provider-hosted tools (egress-blockable), no web search.
